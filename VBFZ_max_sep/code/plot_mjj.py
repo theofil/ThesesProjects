@@ -54,6 +54,9 @@ class RemoteH5File:
         return True
 
 
+# For repeated/heavier use it's better to download these files locally and point h5py.File()
+# straight at the local path, instead of RemoteH5File — one download instead of re-fetching
+# ranges over the network on every run.
 sig = h5py.File(RemoteH5File("https://theofil.web.cern.ch/files/christos/VBFZ_herwig.h5"), "r")
 bkg = h5py.File(RemoteH5File("https://theofil.web.cern.ch/files/christos/QCDZjj_herwig.h5"), "r")
 
