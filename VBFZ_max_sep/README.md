@@ -22,19 +22,19 @@ rapidities, color-flow variables, ...).
 
 This project asks a more fundamental question than "how good is the current LHC analysis
 technique?": **what is the best that could ever be done, in principle?** If you had access to
-every last piece of kinematic information the Monte Carlo generator produces (all jets, every
+every last piece of particle-level information the Monte Carlo generator produces (all jets, every
 particle inside every jet, ...) and an arbitrarily powerful classifier, how well could you
 separate VBF-Z from QCD-Z events? This defines the **maximal theoretical separation** —
 an upper bound on what any real analysis (limited by detector resolution, pileup, a finite
 choice of variables, etc.) could ever achieve. It tells you how much room for improvement is
-left, and it is a very good target to aim for in a first LHC-phenomenology project.
+left.
 
 ## Data samples
 
 Two Monte Carlo samples, both produced with the <a href="https://herwig.hepforge.org">Herwig 7</a>
 event generator (matrix element + parton shower + hadronization) at a proton-proton
 center-of-mass energy of <span>&#8730; s</span> = 13.6 TeV (LHC Run 3 conditions), in the
-`Z &rarr; &nu;&nu;` (invisible) decay channel:
+Z &rarr; &nu;&nu; (invisible) decay channel:
 
 | Sample | Process | File | Cross section &sigma; (pb) |
 |---|---|---|---|
@@ -42,8 +42,7 @@ center-of-mass energy of <span>&#8730; s</span> = 13.6 TeV (LHC Run 3 conditions
 | Background | Z + jj via QCD (strong) | [`QCDZjj_herwig.h5`](https://theofil.web.cern.ch/files/christos/QCDZjj_herwig.h5) | 340.2 &plusmn; 0.316 |
 
 Notice that the QCD background cross section is **over 300 times larger** than the VBF signal
-one — this is the "needle in a haystack" that makes VBF-Z measurements hard, and precisely why a
-good separation technique matters.
+one. 
 
 Each sample started as **1,000,000 generated events** (before any selection). To keep the
 downloadable files small, a **dijet pre-selection** was applied before writing the HDF5 files
