@@ -4,6 +4,7 @@ import requests
 import matplotlib.pyplot as plt
 
 
+# no need to use the RemoteH5File class, if the h5 files are downloaded inside a local folder
 class RemoteH5File:
     """Seekable, read-only file-like wrapper around an HTTP(S) URL.
 
@@ -54,9 +55,7 @@ class RemoteH5File:
         return True
 
 
-# For repeated/heavier use it's better to download these files locally and point h5py.File()
-# straight at the local path, instead of RemoteH5File — one download instead of re-fetching
-# ranges over the network on every run.
+# For repeated/heavier use it's better to download these files locally and point h5py.File("pathto my local file")
 sig = h5py.File(RemoteH5File("https://theofil.web.cern.ch/files/christos/VBFZ_herwig.h5"), "r")
 bkg = h5py.File(RemoteH5File("https://theofil.web.cern.ch/files/christos/QCDZjj_herwig.h5"), "r")
 
