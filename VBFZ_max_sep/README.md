@@ -34,7 +34,7 @@ left.
 Two Monte Carlo samples, both produced with the <a href="https://herwig.hepforge.org">Herwig 7</a>
 event generator (matrix element + parton shower + hadronization) at a proton-proton
 center-of-mass energy of <span>&#8730; s</span> = 13.6 TeV (LHC Run 3 conditions), in the
-Z &rarr; &nu;&nu; (invisible) decay channel:
+Z &rarr; &nu;&nu; (invisible) decay channel forced with branching ratio of 100% :
 
 | Sample | Process | File | Cross section &sigma; (pb) |
 |---|---|---|---|
@@ -62,9 +62,25 @@ pre-selection:
 | `QCDZjj_herwig.h5` | 1,000,000 | 150,848 | 15.1% |
 
 Every event still carries a per-event weight `kWeight` (see below) that restores the correct
-**absolute** cross-section normalization — always use `kWeight`, never a plain (unweighted)
-event count, when you turn these numbers into a physical rate or a histogram you intend to
-interpret quantitatively.
+**absolute** cross-section normalization: `kWeight_i` is the slice of the process cross section
+carried by event *i*, such that summing `kWeight_i` over the full generated sample (before any
+selection) gives back the process cross section quoted above. Note that summing `kWeight` over
+the events **in these files** instead returns the cross section *after* the dijet pre-selection,
+since events failing it were never written out.
+
+Care is also needed when computing **statistical uncertainties** from these files. For real
+data, weight = 1 always, so every entry counts as exactly one event and ordinary counting
+statistics (&radic;N) apply. For MC simulation, each entry is a *weighted* event: a row with
+`kWeight = w` carries as much cross section as `w` real events would, but is still only **one**
+simulated entry, contributing only one entry's worth of statistical fluctuation. The uncertainty
+on a weighted sum is therefore &radic;(&Sigma;kWeight&sup2;), **not** &radic;(&Sigma;kWeight).
+See <a href="https://github.com/theofil/I2TheTerascale/raw/main/docs/main.pdf">I2TheTerascale</a>
+for a fuller discussion of event weights and their statistical treatment.
+
+## Linux/Unix
+
+It is advisable to work within a Unix environment. If currently on Windows, consider making it
+dual boot (do this with caution and keep a backup before starting this operation).
 
 ## Looking inside the file: `h5ls`
 
@@ -90,13 +106,10 @@ Every dataset has its first axis = event index (378,566 for `VBFZ_herwig.h5`, 15
 | `jetPVM`, `jetPVA`, `jetSPVA` | `[3]` | the jet's <a href="https://arxiv.org/abs/1001.5027">pull vector</a>: magnitude, angle, and "signed" angle — a color-flow observable, larger/different for color-singlet (VBF) vs color-connected (QCD) jet pairs |
 | `jcsPt`, `jcsDEta`, `jcsDEtaRaw`, `jcsDPhi`, `jcsM`, `jcsW` | `[3, 80]` | per-particle info for up to 80 constituents of each jet: transverse momentum, position relative to the jet axis (&Delta;&eta;, &Delta;&phi;), mass, and pull weight; zero-padded past the true constituent count |
 | `leadJetIndex` | scalar | which of slots 0/1 was the harder jet before the random swap |
-| `bosonM`, `bosonY`, `bosonEta`, `bosonPt`, `bosonPhi` | scalar | **generator-truth** Z 4-momentum (reconstructed from the two truth neutrinos) — not something a real detector could measure directly, but useful here to validate your analysis |
+| `bosonM`, `bosonY`, `bosonEta`, `bosonPt`, `bosonPhi` | scalar | **generator-truth** Z 4-momentum (reconstructed from the two truth neutrinos) |
 | `NNj_jet0`, `NNj_jet1`, `NNjB`, `NNjjBj` | scalar | scores of neural networks already trained in a related study, for reference/benchmarking only |
 
-## The exercise
-
-A suggested path, roughly in order of increasing sophistication — feel free to stop wherever
-you like, or to explore your own ideas:
+## Getting started
 
 1. **Get familiar with the data.** Open both files with [h5py](https://docs.h5py.org) in
    Python, check the shapes match the table above, and plot `kWeight`-weighted histograms of a
@@ -105,46 +118,40 @@ you like, or to explore your own ideas:
    `dPhijj`, ...), compute a <a href="https://en.wikipedia.org/wiki/Receiver_operating_characteristic">ROC curve</a>
    and its AUC (area under curve) treating VBF as signal and QCD as background. Which single
    variable separates best?
-3. **Combine variables.** Build a simple multivariate classifier (logistic regression, a
-   boosted decision tree, or a small neural network — <a href="https://scikit-learn.org">scikit-learn</a>
-   or <a href="https://pytorch.org">PyTorch</a> both work fine) using several high-level
-   variables together (`mjj`, `dYjj`, `dPhijj`, `ptjj`, the pull-vector variables, ...). How
-   much does the AUC improve over the best single variable?
-4. **Push toward the theoretical maximum.** Now feed the classifier the full low-level
-   information — the per-constituent arrays (`jcsPt`, `jcsDEta`, `jcsDPhi`, `jcsW`) for the two
-   leading jets — instead of a handful of hand-picked summary numbers. This is the closest this
-   project gets to the "maximal theoretical separation" defined above: how much further can you
-   push the AUC, and does it appear to plateau?
-5. **Sanity-check against existing benchmarks.** Compare your best AUC to what the pre-computed
-   `NNj_jet0`/`NNj_jet1`/`NNjB`/`NNjjBj` scores already achieve in these same files. Did you do
-   better, worse, or about the same — and can you explain why?
 
 ## Quick start (Python)
 
-```python
-import h5py
-import numpy as np
-import matplotlib.pyplot as plt
+[`code/plot_mjj.py`](code/plot_mjj.py) opens both files directly from their URLs (via HTTP
+range requests, using [requests](https://docs.python-requests.org)) and overlays the
+`kWeight`-weighted `mjj` distributions for signal and background — no need to download the
+files to disk first:
 
-sig = h5py.File("VBFZ_herwig.h5", "r")
-bkg = h5py.File("QCDZjj_herwig.h5", "r")
-
-mjj_sig, w_sig = sig["mjj"][:], sig["kWeight"][:]
-mjj_bkg, w_bkg = bkg["mjj"][:], bkg["kWeight"][:]
-
-bins = np.linspace(0, 3000, 61)
-plt.hist(mjj_sig, bins=bins, weights=w_sig, density=True, histtype="step", label="VBF Z (signal)")
-plt.hist(mjj_bkg, bins=bins, weights=w_bkg, density=True, histtype="step", label="QCD Z+jj (background)")
-plt.xlabel(r"$m_{jj}$ [GeV]")
-plt.ylabel("normalized to unit area")
-plt.legend()
-plt.savefig("mjj_signal_vs_background.png")
+```bash
+python code/plot_mjj.py
 ```
+
+![mjj distribution for VBF Z vs QCD Z](code/mjj_signal_vs_background.png)
+
+Note it does **not** normalize the histograms to unit area — each bin is scaled to the number
+of events expected for an integrated luminosity of `L = 1 pb^-1`, so the two curves keep their
+correct relative normalization (and you can directly read off, e.g., how much larger the QCD
+background is than the VBF signal).
+
+## Literature search / reading
+
+* What signifies QCD and VBF (electroweak) production of Z bosons at the LHC?
+* Sketch Feynman diagrams for the two classes of events.
+* Find recent CMS publications on electroweak Z boson production.
+* Why do we care about vector boson fusion at the LHC?
+* How do we weight events and compute their statistical uncertainty in MC simulation?
+* How many events (&plusmn; stat. uncertainty) do we expect, at leading order, for QCD Z and
+  VBF Z with m<sub>jj</sub> > 400 GeV, for the LHC Run 3 delivered luminosity for the CMS
+  experiment, requiring in addition the full dijet pre-selection used in this project:
+  at least 2 anti-k<sub>T</sub> (R = 0.4) jets with p<sub>T</sub> > 30 GeV and |&eta;| < 3.0,
+  and the two leading jets in opposite &eta; hemispheres (&eta;<sub>0</sub> &times;
+  &eta;<sub>1</sub> < 0)?
 
 ## References
 
-* <a href="https://en.wikipedia.org/wiki/Vector_boson_fusion">Vector boson fusion</a> (Wikipedia)
-* <a href="https://en.wikipedia.org/wiki/Z_boson">Z boson</a> (Wikipedia)
-* Gallicchio & Schwartz, <a href="https://arxiv.org/abs/1001.5027">"Seeing in Color: Jet Superstructure"</a> — the jet pull-vector observable used in `jetPVA`/`jetSPVA`/`jetPVM`
-* <a href="https://herwig.hepforge.org">Herwig 7</a> event generator
-* <a href="https://docs.h5py.org">h5py</a> documentation
+* Schwartz, <a href="https://arxiv.org/abs/1709.04533">"TASI Lectures on Collider Physics"</a>
+* <a href="https://github.com/theofil/I2TheTerascale/raw/main/docs/main.pdf">I2TheTerascale</a> — background on event weights, cross sections, and statistical uncertainties in MC samples
