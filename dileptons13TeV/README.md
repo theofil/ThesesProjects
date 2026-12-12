@@ -1,9 +1,5 @@
 # Dileptons 13 TeV
 
-ATLAS 
-
-https://theofil.web.cern.ch/files/dileptons/skim/
-
 ## 1. Download the data
 ATLAS Open Data, 2015 + 2016, √s = 13 TeV, 36.65 fb⁻¹: data and MC events with at least two leptons, in a flat ROOT
 tree `events`. Run in this folder (public, no login needed):
